@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU Host Dashboard · Vast.ai</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--line:#2a3340;--text:#e6edf3;--muted:#8b98a8;
+      --accent:#4f8cff;--green:#3fb950;--red:#f85149;--amber:#d29922;--gray:#6e7681;--purple:#a371f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:17px;margin:0;font-weight:650}
+header .sub{color:var(--muted);font-size:12px}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav button{background:transparent;border:0;color:var(--muted);padding:7px 12px;border-radius:7px;cursor:pointer;font:inherit;font-weight:550}
+nav button.on{background:var(--panel2);color:var(--text)}
+nav button .badge{background:var(--red);color:#fff;border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}
+.spacer{flex:1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;color:var(--muted);border:0;padding:5px 10px;cursor:pointer;font:inherit;font-size:13px}
+.seg button.on{background:var(--accent);color:#fff}
+main{padding:18px 22px;max-width:1750px;margin:0 auto}
+.tab{display:none}.tab.on{display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+.card .k{color:var(--muted);font-size:12px}
+.card .v{font-size:21px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.card .s{color:var(--muted);font-size:11.5px;margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.panel h2{font-size:12.5px;margin:0 0 10px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.04em;display:flex;gap:8px;align-items:center}
+.panel h2 .r{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:1100px){.two{grid-template-columns:1fr}}
+.chartbox{position:relative;height:240px}.chartbox.tall{height:300px}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 10px;font:inherit}
+input[type=search]{width:260px}
+label.ck{display:inline-flex;gap:5px;align-items:center;color:var(--muted);font-size:13px;cursor:pointer}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:70vh}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:600;font-size:12px;cursor:pointer;user-select:none;z-index:1}
+th.sorted::after{content:" ▾"} th.sorted.asc::after{content:" ▴"}
+tbody tr:hover{background:#1a2230}
+tr.click{cursor:pointer} tr.me{background:#1d2a44 !important;outline:1px solid var(--accent)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .small{font-size:12px} .good{color:var(--green)} .bad{color:var(--red)} .warn{color:var(--amber)}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.ok{background:#1b3a24;color:var(--green)} .pill.rented{background:#1d2a44;color:var(--accent)}
+.pill.off{background:#3d1f22;color:var(--red)} .pill.idle{background:#3a2f12;color:var(--amber)} .pill.gray{background:#2a2f37;color:var(--gray)}
+.bar{position:relative;width:100px;height:15px;background:#232b36;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle}
+.bar i{position:absolute;left:0;top:0;bottom:0}
+.bar span{position:absolute;inset:0;text-align:center;font-size:11px;line-height:15px;font-weight:600}
+.reco{border:1px solid #2f4a7a;background:linear-gradient(180deg,#17233a,#161b22);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.reco .big{font-size:26px;font-weight:700}
+.banner{background:#3a2f12;border:1px solid #6b5418;color:#f2cc60;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.mach{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);margin-bottom:12px}
+.mach h3{margin:0;font-size:18px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px}
+.kv>div{background:var(--panel2);border-radius:8px;padding:8px 10px}
+.kv b{display:block;color:var(--muted);font-size:11.5px;font-weight:500}
+.kv>div>span{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.alert{display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.alert .lv{width:8px;border-radius:4px;flex:none}
+.lv.critical{background:var(--red)}.lv.warning{background:var(--amber)}.lv.good{background:var(--green)}.lv.info{background:var(--accent)}
+.heat{border-collapse:separate;border-spacing:2px;white-space:nowrap;width:auto}
+.heat td{width:26px;height:20px;padding:0;border:0;border-radius:3px;font-size:10px;text-align:center;color:#fffc}
+.heat th{background:none;position:static;font-size:10px;padding:0 3px;border:0;cursor:default}
+.factor table td,.factor table th{padding:5px 8px}
+.factors{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:12px}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(780px,100%);background:var(--panel);border-left:1px solid var(--line);
+        transform:translateX(100%);transition:transform .2s;overflow:auto;z-index:20;padding:20px;box-shadow:-10px 0 30px #0008}
+#drawer.open{transform:none}
+#drawer .close{position:absolute;top:12px;right:16px;background:none;border:0;color:var(--muted);font-size:26px;cursor:pointer}
+.specs{display:grid;grid-template-columns:repeat(2,1fr);gap:3px 18px;margin:12px 0}
+.specs div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0;gap:10px}
+.specs b{font-weight:500;color:var(--muted)} .specs span{text-align:right;overflow:hidden;text-overflow:ellipsis}
+.form{display:grid;grid-template-columns:240px 1fr;gap:10px 16px;align-items:center;max-width:900px}
+.form .help{grid-column:2;color:var(--muted);font-size:12px;margin-top:-6px}
+button.btn{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.btn.sec{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.note{color:var(--muted);font-size:12px;margin-top:8px;line-height:1.5}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title">GPU Host Dashboard</h1><div class="sub" id="subtitle">loading…</div></div>
+  <nav id="nav">
+    <button data-t="overview" class="on">My Business</button>
+    <button data-t="pricing">Pricing</button>
+    <button data-t="market">Market</button>
+    <button data-t="forecast">Forecast</button>
+    <button data-t="models">All GPUs</button>
+    <button data-t="factors">What Rents</button>
+    <button data-t="fleet">Machines</button>
+    <button data-t="alerts">Alerts <span class="badge" id="alertBadge" style="display:none"></span></button>
+    <button data-t="settings">Settings</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="seg" id="winSeg"><button data-w="24h">24h</button><button data-w="3d">3d</button><button data-w="7d" class="on">7d</button><button data-w="30d">30d</button><button data-w="90d">90d</button></div>
+</header>
+<main>
+  <!-- ============ OVERVIEW ============ -->
+  <section class="tab on" id="t-overview">
+    <div id="ovBanner"></div>
+    <div id="ovMachines"></div>
+    <div id="ovReco"></div>
+    <div class="cards" id="ovCards"></div>
+    <div class="two">
+      <div class="panel"><h2>My machine: price vs market <span class="r small muted" id="ovMyChartNote"></span></h2><div class="chartbox"><canvas id="cMy"></canvas></div></div>
+      <div class="panel"><h2>Competition right now <span class="r small muted" id="ovLadderNote"></span></h2><div class="chartbox"><canvas id="cLadder"></canvas></div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Recent alerts <span class="r"><a href="#" onclick="showTab('alerts');return false">all →</a></span></h2><div id="ovAlerts"></div></div>
+      <div class="panel"><h2>Cheapest available comparable GPUs (your real competition)</h2><div class="tablewrap" style="max-height:330px"><table id="ovLadderTbl"></table></div></div>
+    </div>
+  </section>
+
+  <!-- ============ PRICING ============ -->
+  <section class="tab" id="t-pricing">
+    <div class="toolbar"><span class="muted">Compare against:</span>
+      <div class="seg" id="pSeg"><button data-s="v1" class="on">Verified 1–2 GPU</button><button data-s="verified">All verified</button><button data-s="all">Everything</button></div>
+      <span class="muted small" id="pSpan"></span></div>
+    <div id="pReco"></div>
+    <div class="two">
+      <div class="panel"><h2>Rent-rate model: wait to get rented & modeled profit, by price</h2><div class="chartbox tall"><canvas id="cModel"></canvas></div>
+        <div class="note">For every price band: <b>wait</b> = idle GPU-hours ÷ GPUs rented at that price. <b>Modeled occupancy</b> = avg rental length ÷ (avg rental length + wait).
+        <b>Profit/hr</b> = occupancy × (your 75% share − power while rented) − idle power. This model isn't skewed by hosts who raise prices on boxes that are already rented.</div></div>
+      <div class="panel"><h2>Snapshot: share of GPUs rented at each listed price</h2><div class="chartbox tall"><canvas id="cCurve"></canvas></div>
+        <div class="note">Simple cross-section of the market. Expensive machines can look "rented" because their renter locked in an older, lower price. Treat it as a sanity check.</div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Idle time before the next rental, by price</h2><div class="chartbox"><canvas id="cIdle"></canvas></div><div class="note" id="pSpellNote"></div></div>
+      <div class="panel"><h2>How long rentals last</h2><div class="chartbox"><canvas id="cDur"></canvas></div></div>
+    </div>
+    <div class="panel"><h2>Rent-rate model table</h2><div class="tablewrap" style="max-height:420px"><table id="pModelTbl"></table></div></div>
+  </section>
+
+  <!-- ============ MARKET ============ -->
+  <section class="tab" id="t-market">
+    <div class="toolbar">
+      <select id="mGpu"></select>
+      <div class="seg" id="mSeg"><button data-s="all" class="on">All</button><button data-s="verified">Verified</button><button data-s="v1">Verified 1–2 GPU</button></div>
+      <span class="muted small" id="mNote"></span>
+    </div>
+    <div class="cards" id="mCards"></div>
+    <div class="two">
+      <div class="panel"><h2>Supply & demand (GPUs)</h2><div class="chartbox"><canvas id="cSupply"></canvas></div></div>
+      <div class="panel"><h2>Utilisation %</h2><div class="chartbox"><canvas id="cUtil"></canvas></div></div>
+    </div>
+    <div class="two">
+      <div class="panel"><h2>Prices $/GPU/hr (renter-facing)</h2><div class="chartbox"><canvas id="cPrice"></canvas></div></div>
+      <div class="panel"><h2>Market activity per hour</h2><div class="chartbox"><canvas id="cActivity"></canvas></div></div>
+    </div>
+    <div class="panel"><h2>When do renters rent? (rentals started, by local hour) <span class="r small" id="mMaint"></span></h2><div style="overflow:auto" id="mHeat"></div></div>
+  </section>
+
+  <!-- ============ FORECAST ============ -->
+  <section class="tab" id="t-forecast">
+    <div class="toolbar">
+      <select id="fcGpu"></select>
+      <div class="seg" id="fcSeg"><button data-s="all" class="on">All</button><button data-s="verified">Verified</button><button data-s="v1">Verified 1–2 GPU</button></div>
+      <div class="seg" id="fcMetric"></div>
+      <span class="muted small" id="fcNote"></span>
+    </div>
+    <div id="fcBanner"></div>
+    <div class="cards" id="fcCards"></div>
+    <div class="panel"><h2><span id="fcTitle">Forecast</span> <span class="r small muted" id="fcModel"></span></h2><div class="chartbox tall"><canvas id="cFc"></canvas></div>
+      <div class="note">Solid line = observed hourly average. Dashed line = forecast; shaded band = 80% range (the true value should land inside about 8 times in 10).
+        <b>Backtest</b>: the most recent hours are hidden, the model is refit without them, and its error is compared with the best of three simple guesses
+        (same hour yesterday, last value, 24h average). If it can't beat them, the forecast falls back to "no change" and says so.</div></div>
+    <div class="panel"><h2>Outlook for every metric <span class="r small muted">click a row to chart it</span></h2><div class="tablewrap" style="max-height:420px"><table id="fcOutTbl"></table></div></div>
+    <div class="panel"><h2>All GPUs: next 24 hours <span class="r small muted" id="fcAllNote"></span></h2><div class="tablewrap" style="max-height:520px"><table id="fcAllTbl"></table></div>
+      <div class="note">Fast model settings for the whole list; open a GPU above for the full model. Each cell compares the average of the last 24 hours with the forecast average for the next 24 hours, so the daily cycle doesn't hide the trend. Grey arrows = low confidence (not enough history, or no pattern that beats a naive guess).</div></div>
+  </section>
+
+  <!-- ============ MODELS ============ -->
+  <section class="tab" id="t-models">
+    <div class="toolbar"><input type="search" id="gQ" placeholder="Filter GPU models…">
+      <div class="seg" id="gSeg"><button data-s="all" class="on">All machines</button><button data-s="verified">Verified only</button></div>
+      <span class="muted small" id="gNote"></span></div>
+    <div class="tablewrap"><table id="gTbl"></table></div>
+    <div class="note"><b>Earn/GPU/day</b> = median rented price × 75% host share × current utilisation × 24h, before electricity. Enter street prices under Settings to get <b>payback days</b> for expansion planning. Click a row to open its market charts.</div>
+  </section>
+
+  <!-- ============ FACTORS ============ -->
+  <section class="tab" id="t-factors">
+    <div class="note" style="margin:0 0 12px">How each spec relates to how often 4090s get rented over the selected window. <b>Lift</b> is the occupancy difference compared with machines at the <i>same price</i>,
+      so it shows the spec's effect after price is accounted for. Green = rents more than expected, red = rents less. Your machine's bucket is highlighted. <span id="fNote"></span></div>
+    <div class="factors" id="fGrid"></div>
+  </section>
+
+  <!-- ============ FLEET ============ -->
+  <section class="tab" id="t-fleet">
+    <div class="toolbar"><input type="search" id="flQ" placeholder="Filter: id, host, location, CPU…">
+      <label class="ck"><input type="checkbox" id="flVer"> verified only</label>
+      <label class="ck"><input type="checkbox" id="flAvail"> has free GPUs</label>
+      <label class="ck"><input type="checkbox" id="flOne"> 1–2 GPU machines</label>
+      <span class="muted small" id="flCount"></span><span class="spacer"></span>
+      <a href="api/export/machines.csv" class="small">CSV: machines</a> · <a href="api/export/focus_obs.csv?window=7d" class="small">CSV: 4090 history</a> · <a href="api/export/events.csv?window=7d" class="small">CSV: events</a> · <a href="exact" class="small">Exact 50 tracker →</a></div>
+    <div class="tablewrap"><table id="flTbl"></table></div>
+  </section>
+
+  <!-- ============ ALERTS ============ -->
+  <section class="tab" id="t-alerts">
+    <div class="toolbar"><button class="btn sec" onclick="testWebhook()">Send test notification</button><span class="muted small" id="aNote"></span></div>
+    <div class="panel" id="aList"></div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section class="tab" id="t-settings">
+    <div class="panel"><h2>Your business</h2><div class="form" id="sForm"></div>
+      <div style="margin-top:14px"><button class="btn" onclick="saveSettings()">Save</button> <span id="sMsg" class="muted"></span></div></div>
+    <div class="panel"><h2>Data sources & health</h2><div id="sHealth"></div></div>
+  </section>
+</main>
+<aside id="drawer"><button class="close" onclick="closeDrawer()">×</button><div id="dbody"></div></aside>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let WIN = "7d", TAB = "overview", charts = {}, SET = {}, PSEG = "v1", MSEG = "all", MGPU = null, GSEG = "all";
+Chart.defaults.color = "#8b98a8"; Chart.defaults.borderColor = "#2a3340"; Chart.defaults.font.size = 11;
+const C = {blue:"#4f8cff", green:"#3fb950", red:"#f85149", amber:"#d29922", purple:"#a371f7", gray:"#6e7681", orange:"#f0883e", white:"#e6edf3"};
+const f$ = (v, d = 3) => v == null || isNaN(v) ? "—" : "$" + (+v).toFixed(d);
+const pct = (v, d = 0) => v == null || isNaN(v) ? "—" : (v * 100).toFixed(d) + "%";
+const num = v => v == null ? "—" : (+v).toLocaleString();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago = ts => { if (!ts) return "—"; const s = Math.abs(Date.now() - new Date(ts)) / 1000;
+  return s < 90 ? Math.round(s) + "s" : s < 5400 ? Math.round(s / 60) + "m" : s < 172800 ? (s / 3600).toFixed(1) + "h" : (s / 86400).toFixed(1) + "d"; };
+const hrs = h => h == null ? "—" : h < 1 ? Math.round(h * 60) + " min" : h < 48 ? h.toFixed(1) + " h" : (h / 24).toFixed(1) + " d";
+const utilColor = u => u == null ? C.gray : `hsl(${Math.round(120 * u)},55%,42%)`;
+const bar = (u, color) => u == null ? '<span class="muted">—</span>' : `<span class="bar"><i style="width:${(Math.min(1, u) * 100).toFixed(1)}%;background:${color || utilColor(u)}"></i><span>${pct(u)}</span></span>`;
+const delta = (a, b, kind) => { if (a == null || b == null || (!b && kind !== "pts")) return ""; const d = kind === "pts" ? (a - b) * 100 : (a - b) / b * 100;
+  if (Math.abs(d) < 0.05) return '<span class="muted small">±0</span>'; return `<span class="small ${d > 0 ? "good" : "bad"}">${d > 0 ? "▲" : "▼"}${Math.abs(d).toFixed(1)}${kind === "pts" ? " pts" : "%"}</span>`; };
+const card = (k, v, s) => `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ""}</div></div>`;
+const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(await r.text()); return r.json(); };
+const take = () => +(SET.host_take ?? 0.75);
+
+function mkChart(id, cfg) { if (charts[id]) charts[id].destroy(); const el = document.getElementById(id); if (!el) return; charts[id] = new Chart(el, cfg); return charts[id]; }
+function timeOpts(extra = {}) {
+  return Object.assign({responsive: true, maintainAspectRatio: false, animation: false, parsing: false, spanGaps: true,
+    interaction: {mode: "nearest", axis: "x", intersect: false}, plugins: {legend: {labels: {boxWidth: 10}}},
+    scales: {x: {type: "time", time: {tooltipFormat: "MMM d, HH:mm"}}}}, extra);
+}
+const pts = (arr, k, mul = 1) => arr.map(p => ({x: +new Date(p.ts), y: p[k] == null ? null : p[k] * mul}));
+Chart.defaults.elements.point.radius = ctx => (ctx.chart.data.datasets[ctx.datasetIndex]?.data?.length || 0) < 4 ? 3 : 0;
+
+// ------------------------------------------------------------------ tabs
+function showTab(t) { TAB = t; $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  $$(".tab").forEach(s => s.classList.toggle("on", s.id === "t-" + t)); load(); }
+$$("#nav button").forEach(b => b.onclick = () => showTab(b.dataset.t));
+$$("#winSeg button").forEach(b => b.onclick = () => { $$("#winSeg button").forEach(x => x.classList.toggle("on", x === b)); WIN = b.dataset.w; load(); });
+function segBind(sel, set) { $$(sel + " button").forEach(b => b.onclick = () => { $$(sel + " button").forEach(x => x.classList.toggle("on", x === b)); set(b.dataset.s); load(); }); }
+segBind("#pSeg", s => PSEG = s); segBind("#mSeg", s => MSEG = s); segBind("#gSeg", s => GSEG = s);
+
+async function load() {
+  try {
+    if (TAB === "overview") await loadOverview();
+    else if (TAB === "pricing") await loadPricing();
+    else if (TAB === "market") await loadMarket();
+    else if (TAB === "forecast") await loadForecast();
+    else if (TAB === "models") await loadModels();
+    else if (TAB === "factors") await loadFactors();
+    else if (TAB === "fleet") await loadFleet();
+    else if (TAB === "alerts") await loadAlerts();
+    else if (TAB === "settings") await loadSettings();
+  } catch (e) { console.error(e); $("#subtitle").innerHTML = `<span class="bad">${esc(e.message).slice(0, 200)}</span>`; }
+}
+
+// ------------------------------------------------------------------ overview
+function statusPill(st) {
+  if (!st) return '<span class="pill gray">not seen yet</span>';
+  if (!st.online) return '<span class="pill off">OFFLINE / unlisted</span>';
+  if (st.rented >= st.num_gpus) return '<span class="pill rented">RENTED</span>';
+  if (st.rented > 0) return `<span class="pill rented">${st.rented}/${st.num_gpus} rented</span>`;
+  return '<span class="pill idle">IDLE</span>';
+}
+async function loadOverview() {
+  const d = await get("api/v2/overview"); const o = d.overview, my = d.my, lad = d.ladder, reco = d.recommendation;
+  SET.host_take = my.host_take;
+  const a = o.current.all || {}, v = o.current.v1 || {}, a0 = o.day_ago.all || {}, t = o.market_totals;
+  subtitle(d.health, o);
+  $("#ovBanner").innerHTML = my.machines.length ? "" : `<div class="banner"><b>Add your machine:</b> open <a href="#" onclick="showTab('settings');return false">Settings</a> and enter your Vast machine ID
+    (shown on cloud.vast.ai → Host → Machines) or paste a Vast API key to auto-detect it and pull your real earnings. Everything below already tracks the whole market.</div>`;
+  $("#ovMachines").innerHTML = my.machines.map(m => {
+    const st = m.state, p = m.periods, pr = m.projection;
+    const since = m.rented_since ? `rented for ${ago(m.rented_since)}` : m.idle_since ? `idle for ${ago(m.idle_since)}` : "";
+    const lat = m.series.length ? m.series[m.series.length - 1] : {};
+    return `<div class="mach"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <h3>m:${m.machine_id}</h3>${statusPill(st)}<span class="muted">${since}</span>
+      <span class="muted">${st ? `${st.num_gpus}× ${esc(st.gpu_name)} · ${esc(st.geolocation)} · reliability ${pct(st.reliability, 2)} · ${st.verified ? "verified" : "unverified"}` : ""}</span>
+      <span class="spacer"></span><a href="#" onclick="openMachine(${m.machine_id});return false">details →</a></div>
+      <div class="kv">
+        <div><b>Your listed price</b><span>${f$(st?.price_gpu)}</span><div class="small muted">renter pays · you get ${f$(st ? st.price_gpu * my.host_take : null)}</div></div>
+        <div><b>Cheaper GPUs available</b><span class="${(lat.cheaper_avail || 0) > 10 ? "warn" : ""}">${lat.cheaper_avail ?? "—"}</span><div class="small muted">${lat.pct_rank != null ? "you're cheaper than " + pct(1 - lat.pct_rank) + " of comparable" : "—"}</div></div>
+        <div><b>Utilisation 24h / 7d / 30d</b><span>${pct(p["24h"].util)} / ${pct(p["7d"].util)} / ${pct(p["30d"].util)}</span></div>
+        <div><b>Earned 24h / 7d</b><span>${f$(p["24h"].host_revenue, 2)} / ${f$(p["7d"].host_revenue, 2)}</span><div class="small muted">est., after Vast's cut</div></div>
+        <div><b>Power cost 7d</b><span>${f$(p["7d"].electricity, 2)}</span><div class="small muted">net ${f$(p["7d"].net, 2)}</div></div>
+        <div><b>Projected / month</b><span class="${pr && pr.month_net > 0 ? "good" : ""}">${pr ? f$(pr.month_net, 0) : "—"}</span><div class="small muted">${pr ? `revenue ${f$(pr.month_revenue, 0)} − power ${f$(pr.month_electricity, 0)}${pr.month_fixed ? " − fixed " + f$(pr.month_fixed, 0) : ""}` : "needs data"}</div></div>
+        <div><b>Payback</b><span>${pr?.payback_months ? pr.payback_months + " mo" : "—"}</span><div class="small muted">${+my.settings.hardware_cost ? "hardware " + f$(my.settings.hardware_cost, 0) : "set hardware cost"}</div></div>
+        <div><b>Uptime (listed)</b><span>${pct(p["7d"].uptime, 1)}</span><div class="small muted">tracked ${hrs(p.all.hours)}</div></div>
+      </div></div>`;
+  }).join("");
+  const me = my.machines[0]?.state;
+  if (reco) {
+    let vs = "";
+    if (me) { const diff = (me.price_gpu - reco.price) / reco.price * 100;
+      vs = Math.abs(diff) < 4 ? `<span class="good">Your price is about right.</span>` : diff > 0 ? `<span class="warn">You're ${diff.toFixed(0)}% above it.</span>` : `<span class="warn">You're ${(-diff).toFixed(0)}% below it. You may be leaving money on the table.</span>`; }
+    $("#ovReco").innerHTML = `<div class="reco"><div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
+      <div><div class="muted small">SUGGESTED PRICE (verified 1–2 GPU ${esc(o.gpu)}s, 7d)</div><div class="big">${f$(reco.price, 2)}<span class="muted" style="font-size:14px">/hr renter price</span></div></div>
+      <div><div class="muted small">SET THIS IN VAST HOST UI</div><div class="big">${f$(reco.host_price, 3)}</div></div>
+      <div><div class="muted small">EXPECTED OCCUPANCY</div><div class="big">${pct(reco.occ)}</div></div>
+      <div><div class="muted small">PROFIT / HR AFTER POWER</div><div class="big">${f$(reco.profit_hr, 3)}</div></div>
+      <div class="muted small" style="max-width:380px">${vs}<br>Method: ${esc(reco.method)} · confidence: <b>${reco.confidence}</b>. Gets better as more history builds up. <a href="#" onclick="showTab('pricing');return false">Details →</a></div></div></div>`;
+  } else $("#ovReco").innerHTML = "";
+  $("#ovCards").innerHTML =
+    card(`${esc(o.gpu)} utilisation`, pct(a.util, 1), `${delta(a.util, a0.util, "pts")} vs 24h · verified 1–2 GPU: ${pct(v.util, 1)}`) +
+    card("Median price (all)", f$(a.p50), `${delta(a.p50, a0.p50)} · p10 ${f$(a.p10)} · p90 ${f$(a.p90)}`) +
+    card("Median rented price", f$(a.r_p50), `what renters actually pay · you'd get ${f$(a.r_p50 * take())}`) +
+    card("Cheapest available", f$(v.a_min ?? a.a_min), `verified 1–2 GPU · p10 avail ${f$(v.a_p10)}`) +
+    card(`${esc(o.gpu)} GPUs listed`, num(a.gpus), `${num(a.gpus - a.rented)} free · ${num(a.machines)} machines ${delta(a.gpus, a0.gpus)}`) +
+    card("Rentals started 24h", num(o.events_24h.rent || 0), `${num(o.events_24h.release || 0)} ended · ${num(o.events_24h.appear || 0)} new machines · ${num(o.events_24h.vanish || 0)} left`) +
+    card("Whole Vast market", num(t.gpus) + " GPUs", `${pct(t.rented / t.gpus, 1)} rented · ${num(t.machines)} machines · ${t.models} models · ${num(t.hosts)} hosts`);
+  const m0 = my.machines[0];
+  if (m0 && m0.series.length) {
+    const ms = await get(`api/v2/market?seg=v1&window=${WIN}`);
+    const lo = Date.now() - ({"24h": 1, "3d": 3, "7d": 7, "30d": 30, "90d": 90}[WIN] || 7) * 864e5;
+    const ser = m0.series.filter(p => new Date(p.ts) >= lo);
+    mkChart("cMy", {type: "line", data: {datasets: [
+      {label: "My price", data: pts(ser, "price_gpu"), borderColor: C.blue, stepped: true, pointRadius: undefined, borderWidth: 2},
+      {label: "Market median (v1)", data: pts(ms.series, "p50"), borderColor: C.gray, pointRadius: undefined, borderDash: [4, 3]},
+      {label: "Cheapest available (v1)", data: pts(ms.series, "a_min"), borderColor: C.amber, pointRadius: undefined},
+      {label: "Rented", data: ser.map(p => ({x: +new Date(p.ts), y: p.listed ? p.rented / (p.num_gpus || 1) : 0})), yAxisID: "y2", backgroundColor: C.green + "33", borderWidth: 0, fill: true, stepped: true, pointRadius: undefined},
+    ]}, options: timeOpts({scales: {x: {type: "time"}, y: {ticks: {callback: v => "$" + v.toFixed(2)}}, y2: {position: "right", min: 0, max: 1, display: false}}})});
+    $("#ovMyChartNote").textContent = "green fill = rented";
+  } else { mkChart("cMy", {type: "line", data: {datasets: []}}); $("#ovMyChartNote").textContent = "add your machine in Settings"; }
+  const av = lad.available;
+  const bins = {}; av.forEach(x => { const b = (Math.floor(x.price_gpu / 0.02) * 0.02).toFixed(2); bins[b] = (bins[b] || 0) + (x.num_gpus - x.rented); });
+  const labels = Object.keys(bins).sort((a, b) => a - b);
+  mkChart("cLadder", {type: "bar", data: {labels, datasets: [{label: "Free GPUs at this price", data: labels.map(l => bins[l]),
+      backgroundColor: labels.map(l => lad.me && +l <= lad.me.price_gpu ? C.amber : C.blue)}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, plugins: {legend: {display: false},
+      tooltip: {callbacks: {title: i => "$" + i[0].label + "–" + (+i[0].label + .02).toFixed(2)}}}, scales: {x: {title: {display: true, text: "renter price $/GPU/hr (60 cheapest free listings)"}}, y: {ticks: {stepSize: 1}}}}});
+  $("#ovLadderNote").innerHTML = lad.me ? `<span class="warn">${lad.cheaper_available ?? 0} free GPUs</span> priced below you · ${lad.comp_avail_gpus} free of ${lad.comp_total_gpus} comparable` :
+    `${lad.comp_avail_gpus} free of ${lad.comp_total_gpus} comparable GPUs`;
+  ladderTable("#ovLadderTbl", av.slice(0, 40), lad.me);
+  $("#ovAlerts").innerHTML = alertList(d.alerts.slice(0, 8)) || '<div class="muted">No alerts yet. They show up here and can also be pushed to your phone (Settings → webhook).</div>';
+  badge(d.alerts);
+}
+function ladderTable(sel, av, me) {
+  let rows = av.slice(); if (me && !rows.find(x => x.machine_id === me.machine_id)) rows.push(me);
+  rows.sort((a, b) => a.price_gpu - b.price_gpu);
+  $(sel).innerHTML = `<thead><tr><th>#</th><th>Machine</th><th class="num">Price</th><th class="num">Host gets</th><th>Free</th><th>Location</th><th class="num">Reliab.</th><th class="num">Net ↓/↑</th><th class="num">RAM</th><th class="num">Disk</th></tr></thead><tbody>` +
+    rows.map((x, i) => `<tr class="click ${me && x.machine_id === me.machine_id ? "me" : ""}" onclick="openMachine(${x.machine_id})"><td>${i + 1}</td><td>m:${x.machine_id}${me && x.machine_id === me.machine_id ? " <b>(you)</b>" : ""}${x.datacenter ? ' <span class="pill gray">DC</span>' : ""}</td>
+      <td class="num">${f$(x.price_gpu)}</td><td class="num muted">${f$(x.price_gpu * take())}</td><td>${x.num_gpus - x.rented}/${x.num_gpus}</td><td>${esc(x.geolocation)}</td>
+      <td class="num">${pct(x.reliability, 1)}</td><td class="num">${Math.round(x.inet_down || 0)}/${Math.round(x.inet_up || 0)}</td><td class="num">${Math.round(x.cpu_ram_gb || 0)}G</td><td class="num">${Math.round(x.disk_space_gb || 0)}G</td></tr>`).join("") + "</tbody>";
+}
+function subtitle(h, o) {
+  const lr = h.market_runs[0];
+  if (!lr) { $("#subtitle").innerHTML = "Starting up. The first whole-market snapshot arrives within a minute or two…"; return; }
+  $("#subtitle").innerHTML = `Tracking <b>every machine on Vast.ai</b> (${num(lr?.machines)}) · updated ${ago(lr?.ts)} ago · every ${h.interval_s / 60} min` +
+    (o?.tracking_since ? ` · history since ${new Date(o.tracking_since).toLocaleString()}` : "") + (h.api_key ? " · API key ✓" : "") +
+    (lr && !lr.ok ? ` · <span class="bad">last run failed: ${esc(lr.note)}</span>` : "");
+}
+
+// ------------------------------------------------------------------ pricing
+async function loadPricing() {
+  const d = await get(`api/v2/pricing?seg=${PSEG}&window=${WIN}`); const m = d.model, c = d.curve, sp = d.spells, r = d.recommendation, me = d.ladder.me;
+  $("#pSpan").textContent = `${m.hours_observed} h of rentals observed · ${m.rent_gpus_per_h ?? "—"} GPUs rented/hr in this segment · avg rental ≈ ${hrs(m.avg_rental_h)} (Little's law)`;
+  $("#pReco").innerHTML = r ? `<div class="reco"><div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end">
+      <div><div class="muted small">BEST RENTER PRICE</div><div class="big">${f$(r.price, 2)}</div></div>
+      <div><div class="muted small">SET IN VAST (your price)</div><div class="big">${f$(r.host_price, 3)}</div></div>
+      <div><div class="muted small">MODELED OCCUPANCY</div><div class="big">${pct(r.occ)}</div></div>
+      <div><div class="muted small">PROFIT/HR AFTER POWER</div><div class="big">${f$(r.profit_hr, 3)}</div></div>
+      <div><div class="muted small">≈ PER MONTH</div><div class="big">${f$(r.profit_hr * 720, 0)}</div></div>
+      <div class="muted small">${esc(r.method)} · confidence <b>${r.confidence}</b>${me ? `<br>your current price: ${f$(me.price_gpu)} (you get ${f$(me.price_gpu * take())})` : ""}</div></div></div>` :
+    '<div class="banner">Not enough data yet. The model needs a few hours of rentals. Check back soon.</div>';
+  const B = m.buckets.filter(b => b.price < 1.6);
+  mkChart("cModel", {data: {labels: B.map(b => b.price.toFixed(2)), datasets: [
+      {type: "bar", label: "Wait to get rented (h)", data: B.map(b => b.wait_h), backgroundColor: B.map(b => b.eligible ? C.blue + "aa" : C.gray + "66"), yAxisID: "y"},
+      {type: "line", label: "Modeled profit $/hr", data: B.map(b => b.eligible ? b.profit_hr : null), borderColor: C.green, yAxisID: "y2", pointRadius: 3, spanGaps: true},
+      {type: "line", label: "Modeled occupancy", data: B.map(b => b.eligible ? b.occ_model : null), borderColor: C.amber, yAxisID: "y3", pointRadius: undefined, borderDash: [4, 3], spanGaps: true}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false},
+      scales: {x: {title: {display: true, text: "renter price $/GPU/hr"}}, y: {title: {display: true, text: "hours"}, beginAtZero: true},
+        y2: {position: "right", ticks: {callback: v => "$" + v.toFixed(2)}}, y3: {display: false, min: 0, max: 1}}}});
+  const CB = c.buckets.filter(b => b.price < 1.6);
+  mkChart("cCurve", {data: {labels: CB.map(b => b.price.toFixed(2)), datasets: [
+      {type: "bar", label: "% rented", data: CB.map(b => b.occupancy * 100), backgroundColor: CB.map(b => b.eligible ? utilColor(b.occupancy) : C.gray + "66"), yAxisID: "y"},
+      {type: "line", label: "GPUs listed (avg)", data: CB.map(b => b.gpu_obs / Math.max(1, c.span.snapshots)), borderColor: C.purple, yAxisID: "y2", pointRadius: undefined}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: "index", intersect: false},
+      scales: {x: {title: {display: true, text: "renter price $/GPU/hr"}}, y: {min: 0, max: 100, ticks: {callback: v => v + "%"}}, y2: {position: "right", beginAtZero: true}}}});
+  mkChart("cIdle", {type: "bar", data: {labels: sp.idle_by_price.map(b => b.price.toFixed(2)), datasets: [
+      {label: "Median idle hours", data: sp.idle_by_price.map(b => b.median_h), backgroundColor: C.amber},
+      {label: "75th percentile", data: sp.idle_by_price.map(b => b.p75_h), backgroundColor: C.amber + "55"}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, scales: {x: {title: {display: true, text: "price when it went idle"}}, y: {beginAtZero: true, title: {display: true, text: "hours"}}}}});
+  $("#pSpellNote").textContent = `${sp.idle_n} completed idle spells · overall median ${hrs(sp.idle_median_h)}. ${sp.note}`;
+  mkChart("cDur", {type: "bar", data: {labels: sp.rental_hist.map(b => b.label), datasets: [{label: "Rentals", data: sp.rental_hist.map(b => b.n), backgroundColor: C.blue}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, plugins: {legend: {display: false}, title: {display: true, text: `${sp.rental_n} completed rentals · median ${hrs(sp.rental_median_h)} · Little's-law average ${hrs(m.avg_rental_h)}`}}}});
+  $("#pModelTbl").innerHTML = `<thead><tr><th class="num">Renter price</th><th class="num">You get</th><th class="num">Idle GPU-h</th><th class="num">GPUs rented</th><th class="num">Wait</th><th>Modeled occ.</th><th class="num">Profit/hr</th><th class="num">≈ /month</th></tr></thead><tbody>` +
+    m.buckets.map(b => `<tr class="${r && r.method.startsWith("rent") && b.price === r.price ? "me" : ""}" style="${b.eligible ? "" : "opacity:.45"}"><td class="num">${f$(b.price, 2)}</td><td class="num">${f$(b.host_price)}</td><td class="num">${b.idle_gpu_h}</td><td class="num">${b.rentals}</td>
+      <td class="num">${hrs(b.wait_h)}</td><td>${bar(b.occ_model)}</td><td class="num">${f$(b.profit_hr)}</td><td class="num">${b.profit_hr != null ? f$(b.profit_hr * 720, 0) : "—"}</td></tr>`).join("") + "</tbody>";
+}
+
+// ------------------------------------------------------------------ market
+async function loadMarket() {
+  if (!MGPU) MGPU = SET.focus_gpu || "RTX 4090";
+  const models = await get(`api/v2/models?seg=all`);
+  const sel = $("#mGpu"); if (!sel.options.length || sel.dataset.n != models.models.length) {
+    sel.innerHTML = models.models.map(m => `<option>${esc(m.gpu_name)}</option>`).join(""); sel.dataset.n = models.models.length; sel.onchange = () => { MGPU = sel.value; loadMarket(); }; }
+  sel.value = MGPU;
+  const [d, h] = await Promise.all([get(`api/v2/market?gpu=${encodeURIComponent(MGPU)}&seg=${MSEG}&window=${WIN}`), get(`api/v2/hours?gpu=${encodeURIComponent(MGPU)}&window=${WIN === "24h" || WIN === "3d" ? "7d" : WIN}`)]);
+  const s = d.series, last = s[s.length - 1] || {}, first = s[0] || {};
+  $("#mNote").textContent = `${s.length} points${d.hourly ? " (hourly averages)" : ""}`;
+  $("#mCards").innerHTML = card("GPUs listed", num(Math.round(last.gpus)), `${delta(last.gpus, first.gpus)} over window`) +
+    card("Rented", num(Math.round(last.rented)), `${pct(last.util, 1)} utilisation ${delta(last.util, first.util, "pts")}`) +
+    card("Median price", f$(last.p50), `${delta(last.p50, first.p50)} · p25 ${f$(last.p25)} · p75 ${f$(last.p75)}`) +
+    card("Median rented", f$(last.r_p50), `p10 ${f$(last.r_p10)} · p90 ${f$(last.r_p90)}`) +
+    card("Cheapest available", `${f$(last.a_min)}`, `p10 ${f$(last.a_p10)} · p25 ${f$(last.a_p25)} · median ${f$(last.a_p50)}`) +
+    card("Machines", num(Math.round(last.machines)), "");
+  mkChart("cSupply", {type: "line", data: {datasets: [
+    {label: "Rented GPUs", data: pts(s, "rented"), borderColor: C.blue, backgroundColor: C.blue + "55", fill: "origin", pointRadius: undefined},
+    {label: "Total GPUs", data: pts(s, "gpus"), borderColor: C.gray, backgroundColor: C.gray + "22", fill: "-1", pointRadius: undefined}]}, options: timeOpts()});
+  mkChart("cUtil", {type: "line", data: {datasets: [{label: "Utilisation %", data: pts(s, "util", 100), borderColor: C.orange, backgroundColor: C.orange + "33", fill: true, pointRadius: undefined}]},
+    options: timeOpts({scales: {x: {type: "time"}, y: {ticks: {callback: v => v + "%"}}}})});
+  mkChart("cPrice", {type: "line", data: {datasets: [
+    {label: "p90", data: pts(s, "p90"), borderColor: C.gray + "88", pointRadius: undefined, borderWidth: 1},
+    {label: "p10", data: pts(s, "p10"), borderColor: C.gray + "88", backgroundColor: C.gray + "22", fill: "-1", pointRadius: undefined, borderWidth: 1},
+    {label: "Median (all)", data: pts(s, "p50"), borderColor: C.white, pointRadius: undefined},
+    {label: "Median rented", data: pts(s, "r_p50"), borderColor: C.blue, pointRadius: undefined},
+    {label: "Available p10", data: pts(s, "a_p10"), borderColor: C.amber, pointRadius: undefined},
+    {label: "Cheapest available", data: pts(s, "a_min"), borderColor: C.red, pointRadius: undefined, borderDash: [3, 3]}]},
+    options: timeOpts({scales: {x: {type: "time"}, y: {ticks: {callback: v => "$" + v.toFixed(2)}}}})});
+  const e = d.events_hourly;
+  mkChart("cActivity", {type: "bar", data: {datasets: [
+    {label: "Rentals started", data: pts(e, "rents"), backgroundColor: C.green},
+    {label: "Rentals ended", data: e.map(p => ({x: +new Date(p.ts), y: -p.releases})), backgroundColor: C.red},
+    {label: "Machines joined", data: pts(e, "appears"), backgroundColor: C.purple, type: "line", pointRadius: undefined, borderColor: C.purple},
+    {label: "Machines left", data: e.map(p => ({x: +new Date(p.ts), y: -p.vanishes})), type: "line", pointRadius: undefined, borderColor: C.gray}]},
+    options: timeOpts({scales: {x: {type: "time", stacked: true}, y: {stacked: false}}})});
+  heat(h);
+}
+function heat(h) {
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], mx = Math.max(1, ...h.rents.flat());
+  let html = `<table class="heat"><tr><th></th>${[...Array(24).keys()].map(i => `<th>${i}</th>`).join("")}</tr>`;
+  h.rents.forEach((row, d) => { html += `<tr><th>${days[d]}</th>` + row.map((v, i) => { const u = h.util[d][i];
+    return `<td title="${days[d]} ${i}:00 · ${v} rentals started · util ${pct(u, 1)}" style="background:${v ? `rgba(79,140,255,${0.15 + 0.85 * v / mx})` : "#1c2330"}">${v || ""}</td>`; }).join("") + "</tr>"; });
+  $("#mHeat").innerHTML = html + "</table>" + `<div class="note">${h.days_covered} days of data (${esc(h.tz)}). Darker = more rentals started. Use quiet hours for maintenance and reboots.</div>`;
+  $("#mMaint").innerHTML = h.maintenance && h.days_covered >= 3 ? `Quietest 3h window: <b>${days[h.maintenance.weekday]} ${h.maintenance.hour}:00–${(h.maintenance.hour + 3) % 24}:00</b>` : "maintenance-window suggestion after 3 days of data";
+}
+
+// ------------------------------------------------------------------ forecast
+let FCGPU = null, FCSEG = "all", FCMET = "util";
+const MKT = "__market__";
+const FCM = {util: ["Utilisation", "frac"], r_p50: ["Median rented $", "price"], p50: ["Median listed $", "price"], a_min: ["Cheapest avail $", "price"],
+  a_p10: ["p10 avail $", "price"], gpus: ["Supply (GPUs)", "count"], rented: ["Demand (rented)", "count"], rents: ["Rentals/hr", "count"]};
+const MKT_METS = ["util", "gpus", "rented", "rents"];
+const fcFmt = (kind, v) => v == null ? "—" : kind === "frac" ? pct(v, 1) : kind === "price" ? f$(v) : num(Math.round(v * 10) / 10);
+const fcChg = (kind, now, v) => { if (now == null || v == null) return ""; if (kind === "frac") { const d = (v - now) * 100; return `${d >= 0 ? "+" : ""}${d.toFixed(1)} pts`; }
+  if (!now) return ""; const d = (v - now) / Math.abs(now) * 100; return `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`; };
+const confPill = c => c === "good" ? '<span class="pill ok">good</span>' : c === "fair" ? '<span class="pill idle">fair</span>' : '<span class="pill gray">low</span>';
+const tLocal = ts => new Date(ts).toLocaleString([], {weekday: "short", hour: "numeric"});
+function fcMetricButtons() {
+  const mets = FCGPU === MKT ? MKT_METS : Object.keys(FCM);
+  if (!mets.includes(FCMET)) FCMET = "util";
+  $("#fcMetric").innerHTML = mets.map(m => `<button data-s="${m}" class="${m === FCMET ? "on" : ""}">${FCM[m][0]}</button>`).join("");
+  $$("#fcMetric button").forEach(b => b.onclick = () => { FCMET = b.dataset.s; loadForecast(); });
+  $("#fcSeg").style.display = FCGPU === MKT ? "none" : "";
+}
+segBind("#fcSeg", s => FCSEG = s);
+async function loadForecast() {
+  if (!FCGPU) FCGPU = SET.focus_gpu || "RTX 4090";
+  const sel = $("#fcGpu");
+  if (!sel.options.length) {
+    const models = await get("api/v2/models?seg=all");
+    sel.innerHTML = `<option value="${MKT}">Whole Vast market</option>` + models.models.map(m => `<option>${esc(m.gpu_name)}</option>`).join("");
+    sel.onchange = () => { FCGPU = sel.value; loadForecast(); };
+  }
+  sel.value = FCGPU; fcMetricButtons();
+  const seg = FCGPU === MKT ? "all" : FCSEG, g = encodeURIComponent(FCGPU);
+  const [f, o] = await Promise.all([get(`api/v2/forecast?gpu=${g}&seg=${seg}&metric=${FCMET}`), get(`api/v2/forecast/outlook?gpu=${g}&seg=${seg}`)]);
+  const kind = f.kind, name = FCGPU === MKT ? "Whole Vast market" : FCGPU;
+  $("#fcTitle").textContent = `${name} · ${f.label}`;
+  $("#fcNote").textContent = `${hrs(f.hours)} of hourly history`;
+  if (f.status === "collecting") {
+    $("#fcBanner").innerHTML = `<div class="banner"><b>Collecting data.</b> Forecasts start after ${f.min_hours} hours of history (have ${hrs(f.hours)}).
+      Until ${f.seasonal_hours / 24} days of history exist they're "no change" forecasts with honest ranges; the daily cycle is learned after ${f.seasonal_hours / 24} days and a weekly cycle after ${f.weekly_hours / 24} days.
+      Nothing is backfilled: the public mirror has no history, and Vast's official history needs a host API key.</div>`;
+  } else if (f.status === "early") {
+    $("#fcBanner").innerHTML = `<div class="banner"><b>Early forecast.</b> ${hrs(f.hours)} of history: not enough to learn the daily cycle (needs ${f.seasonal_hours / 24} days), so this is a "no change" forecast with a range based on how much the series has moved so far.</div>`;
+  } else $("#fcBanner").innerHTML = "";
+  const sm = f.summary || {}, bt = f.backtest;
+  $("#fcCards").innerHTML = card("Now", fcFmt(kind, sm.now), "latest hourly average") +
+    (sm.h24 ? card("In 24h", fcFmt(kind, sm.h24.y), `${fcChg(kind, sm.now, sm.h24.y)} · 80%: ${fcFmt(kind, sm.h24.lo)}–${fcFmt(kind, sm.h24.hi)}`) : "") +
+    (sm.h72 ? card("In 3 days", fcFmt(kind, sm.h72.y), `${fcChg(kind, sm.now, sm.h72.y)} · 80%: ${fcFmt(kind, sm.h72.lo)}–${fcFmt(kind, sm.h72.hi)}`) : "") +
+    (sm.h168 ? card("In 7 days", fcFmt(kind, sm.h168.y), `${fcChg(kind, sm.now, sm.h168.y)} · 80%: ${fcFmt(kind, sm.h168.lo)}–${fcFmt(kind, sm.h168.hi)}`) : "") +
+    (sm.next24_high && f.season ? card("Next 24h high / low", `${fcFmt(kind, sm.next24_high.y)} / ${fcFmt(kind, sm.next24_low.y)}`, `high ${tLocal(sm.next24_high.ts)} · low ${tLocal(sm.next24_low.ts)}`) : "") +
+    (sm.avg_next24 != null ? card("Next 24h vs last 24h", fcChg(kind, sm.avg_last24, sm.avg_next24) || "±0", `avg ${fcFmt(kind, sm.avg_last24)} → ${fcFmt(kind, sm.avg_next24)}`) : "") +
+    (bt ? card("Backtest vs naive", bt.skill == null ? "—" : `${bt.skill >= 0 ? "" : "−"}${Math.abs(bt.skill * 100).toFixed(0)}% ${bt.skill >= 0 ? "better" : "worse"}`,
+      `last ${bt.holdout_h}h held out · error ${fcFmt(kind, bt.mae)} vs ${esc(bt.baseline)} ${fcFmt(kind, bt.baseline_mae)}`) : "") +
+    (f.confidence ? card("Confidence", confPill(f.confidence), esc(f.model || "")) : "");
+  $("#fcModel").textContent = f.model ? `${f.model}${f.params ? ` · α ${f.params.alpha} β ${f.params.beta} γ ${f.params.gamma} φ ${f.params.phi}` : ""}` : "";
+  const mul = kind === "frac" ? 100 : 1, H = f.history.slice(-24 * 14), F = f.forecast;
+  const P = (arr, k) => arr.map(p => ({x: +new Date(p.ts), y: p[k] == null ? null : p[k] * mul}));
+  const join = H.length && F.length ? [{ts: H[H.length - 1].ts, y: H[H.length - 1].y, lo: H[H.length - 1].y, hi: H[H.length - 1].y}, ...F] : F;
+  mkChart("cFc", {type: "line", data: {datasets: [
+    {label: "Observed", data: P(H, "y"), borderColor: C.blue, pointRadius: undefined},
+    {label: "80% range (high)", data: P(join, "hi"), borderColor: "transparent", pointRadius: 0},
+    {label: "80% range", data: P(join, "lo"), borderColor: "transparent", backgroundColor: C.amber + "33", fill: "-1", pointRadius: 0},
+    {label: "Forecast", data: P(join, "y"), borderColor: C.amber, borderDash: [5, 4], pointRadius: 0}]},
+    options: timeOpts({plugins: {legend: {labels: {boxWidth: 10, filter: i => i.text !== "80% range (high)"}}},
+      scales: {x: {type: "time"}, y: {ticks: {callback: v => kind === "frac" ? v + "%" : kind === "price" ? "$" + v.toFixed(2) : v}}}})});
+  // outlook table
+  const rowsO = Object.entries(o.metrics);
+  $("#fcOutTbl").innerHTML = `<thead><tr><th>Metric</th><th class="num">Now</th><th class="num">+24h</th><th class="num">80% range +24h</th><th class="num">+7d</th><th>Model</th><th>Backtest</th><th>Confidence</th><th class="num">History</th></tr></thead><tbody>` +
+    rowsO.map(([m, r]) => { const s = r.summary || {}, k = r.kind;
+      return `<tr class="click ${m === FCMET ? "me" : ""}" onclick="FCMET='${m}';loadForecast()"><td>${esc(r.label)}</td><td class="num">${fcFmt(k, s.now)}</td>
+      <td class="num">${s.h24 ? fcFmt(k, s.h24.y) + ` <span class="small muted">${fcChg(k, s.now, s.h24.y)}</span>` : "—"}</td>
+      <td class="num">${s.h24 ? fcFmt(k, s.h24.lo) + "–" + fcFmt(k, s.h24.hi) : "—"}</td>
+      <td class="num">${s.h168 ? fcFmt(k, s.h168.y) + ` <span class="small muted">${fcChg(k, s.now, s.h168.y)}</span>` : "—"}</td>
+      <td class="small">${esc(r.model || r.status)}</td>
+      <td class="small">${r.backtest && r.backtest.skill != null ? `${(r.backtest.skill * 100).toFixed(0)}% vs ${esc(r.backtest.baseline)}` : "—"}</td>
+      <td>${r.status === "collecting" ? '<span class="pill gray">collecting</span>' : confPill(r.confidence)}</td><td class="num">${hrs(r.hours)}</td></tr>`; }).join("") + "</tbody>";
+  loadForecastAll();
+}
+async function loadForecastAll() {
+  const seg = FCSEG === "v1" ? "verified" : FCSEG;
+  const d = await get(`api/v2/forecast/models?seg=${seg}`);
+  $("#fcAllNote").textContent = `${d.models.length} biggest models · ${seg}`;
+  const cell = (r, kind) => { if (!r || r.status === "collecting") return '<td class="num muted">collecting</td>';
+    const s = r.summary || {}, ch = fcChg(kind, s.avg_last24, s.avg_next24), dir = s.direction, good = r.confidence !== "low";
+    const arrow = dir === "up" ? "▲" : dir === "down" ? "▼" : "▬", cls = !good ? "muted" : dir === "up" ? "good" : dir === "down" ? "bad" : "muted";
+    return `<td class="num">${fcFmt(kind, s.avg_last24)} → ${fcFmt(kind, s.avg_next24)} <span class="small ${cls}">${arrow} ${ch}</span></td>`; };
+  $("#fcAllTbl").innerHTML = `<thead><tr><th>GPU</th><th class="num">Utilisation: last 24h → next 24h (avg)</th><th class="num">Median rented $: last 24h → next 24h</th><th class="num">Supply: last 24h → next 24h</th><th>Confidence (util)</th><th class="num">History</th></tr></thead><tbody>` +
+    d.models.map(m => `<tr class="click" onclick="FCGPU='${esc(m.gpu).replace(/'/g, "\\'")}';loadForecast();window.scrollTo(0,0)"><td>${esc(m.gpu)}</td>${cell(m.util, "frac")}${cell(m.r_p50, "price")}${cell(m.gpus, "count")}
+      <td>${m.util.status === "collecting" ? '<span class="pill gray">collecting</span>' : confPill(m.util.confidence)}</td><td class="num">${hrs(m.util.hours)}</td></tr>`).join("") + "</tbody>";
+}
+
+// ------------------------------------------------------------------ models
+let GSORT = {k: "gpus", asc: false}, GDATA = [];
+async function loadModels() {
+  const d = await get(`api/v2/models?seg=${GSEG}`); GDATA = d.models;
+  $("#gNote").textContent = `${d.models.length} GPU models · snapshot ${ago(d.ts)} ago`; renderModels();
+}
+function renderModels() {
+  const q = $("#gQ").value.toLowerCase();
+  const cols = [["gpu_name", "GPU"], ["machines", "Machines", 1], ["gpus", "GPUs", 1], ["util", "Util", 1], ["du", "Δ util 24h", 1], ["p50", "Median $", 1], ["dp", "Δ price 24h", 1],
+    ["r_p50", "Rented median", 1], ["a_min", "Cheapest free", 1], ["earn_gpu_day", "Earn/GPU/day", 1], ["rents_24h", "Rentals 24h", 1], ["ds", "Δ supply 7d", 1], ["street_price", "Street $", 1], ["payback_days", "Payback", 1]];
+  const val = (m, k) => k === "du" ? (m.util - m.util_24h_ago) : k === "dp" ? (m.p50 - m.p50_24h_ago) / m.p50_24h_ago : k === "ds" ? (m.gpus - m.gpus_7d_ago) / m.gpus_7d_ago : m[k];
+  let rows = GDATA.filter(m => !q || m.gpu_name.toLowerCase().includes(q));
+  rows.sort((a, b) => { let x = val(a, GSORT.k), y = val(b, GSORT.k); x = x ?? -1e9; y = y ?? -1e9; if (isNaN(x)) x = -1e9; if (isNaN(y)) y = -1e9; return (x < y ? -1 : x > y ? 1 : 0) * (GSORT.asc ? 1 : -1); });
+  $("#gTbl").innerHTML = `<thead><tr>${cols.map(c => `<th data-k="${c[0]}" class="${c[2] ? "num" : ""} ${GSORT.k === c[0] ? "sorted" + (GSORT.asc ? " asc" : "") : ""}">${c[1]}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(m => `<tr class="click ${m.gpu_name === SET.focus_gpu ? "me" : ""}" data-g="${esc(m.gpu_name)}"><td><b>${esc(m.gpu_name)}</b></td><td class="num">${num(m.machines)}</td><td class="num">${num(m.gpus)}</td>
+      <td class="num">${bar(m.util)}</td><td class="num">${delta(m.util, m.util_24h_ago, "pts")}</td><td class="num">${f$(m.p50)}</td><td class="num">${delta(m.p50, m.p50_24h_ago)}</td>
+      <td class="num">${f$(m.r_p50)}</td><td class="num">${f$(m.a_min)}</td><td class="num"><b>${f$(m.earn_gpu_day, 2)}</b></td><td class="num">${num(m.rents_24h)}</td>
+      <td class="num">${delta(m.gpus, m.gpus_7d_ago)}</td><td class="num">${m.street_price ? f$(m.street_price, 0) : '<span class="muted">—</span>'}</td><td class="num">${m.payback_days ? m.payback_days + " d" : "—"}</td></tr>`).join("") + "</tbody>";
+  $$("#gTbl th").forEach(th => th.onclick = () => { const k = th.dataset.k; GSORT = {k, asc: GSORT.k === k ? !GSORT.asc : k === "gpu_name"}; renderModels(); });
+  $$("#gTbl tbody tr").forEach(tr => tr.onclick = () => { MGPU = tr.dataset.g; showTab("market"); });
+}
+$("#gQ").oninput = renderModels;
+
+// ------------------------------------------------------------------ factors
+async function loadFactors() {
+  const d = await get(`api/v2/factors?window=${WIN}`);
+  $("#fNote").textContent = `${d.machines} machines in window.`;
+  $("#fGrid").innerHTML = d.factors.map(f => `<div class="panel factor"><h2>${esc(f.factor)}</h2><table><thead><tr><th>Bucket</th><th class="num">Machines</th><th class="num">GPUs</th><th>Occupancy</th><th class="num">Lift vs price</th><th class="num">Median $</th></tr></thead><tbody>` +
+    f.items.map(i => `<tr class="${i.mine ? "me" : ""}"><td>${esc(i.label)}${i.mine ? " <b>(you)</b>" : ""}</td><td class="num">${i.machines}</td><td class="num">${i.gpus}</td><td>${bar(i.occupancy)}</td>
+      <td class="num ${i.lift > 0.03 ? "good" : i.lift < -0.03 ? "bad" : "muted"}">${i.lift == null ? "—" : (i.lift > 0 ? "+" : "") + (i.lift * 100).toFixed(1) + " pts"}</td><td class="num">${f$(i.median_price)}</td></tr>`).join("") + "</tbody></table></div>").join("");
+}
+
+// ------------------------------------------------------------------ fleet
+let FSORT = {k: "price_gpu", asc: true}, FDATA = [];
+async function loadFleet() { const d = await get(`api/v2/fleet?window=${WIN}`); FDATA = d.machines; renderFleet(); }
+function renderFleet() {
+  const q = $("#flQ").value.toLowerCase(), ver = $("#flVer").checked, av = $("#flAvail").checked, one = $("#flOne").checked, my = new Set(String(SET.my_machine_ids || "").split(",").map(Number));
+  let rows = FDATA.filter(m => (!q || [m.machine_id, m.host_id, m.geolocation, m.cpu_name].join(" ").toLowerCase().includes(q)) && (!ver || m.verified) && (!av || (m.online && m.rented < m.num_gpus)) && (!one || m.num_gpus <= 2));
+  const cols = [["machine_id", "Machine"], ["status", "Now"], ["price_gpu", "$/GPU", 1], ["util", "Util (window)", 1], ["rents", "Rentals", 1], ["uptime", "Listed", 1], ["num_gpus", "GPUs", 1],
+    ["reliability", "Reliab.", 1], ["geolocation", "Location"], ["inet_down", "Net ↓/↑", 1], ["cpu_ram_gb", "RAM", 1], ["disk_space_gb", "Disk", 1], ["pcie_bw", "PCIe", 1], ["price_changes", "Price Δs", 1], ["first_seen", "First seen"]];
+  const val = (m, k) => k === "status" ? (m.online ? m.rented / m.num_gpus : -1) : m[k];
+  rows.sort((a, b) => { let x = val(a, FSORT.k), y = val(b, FSORT.k); x = x ?? -1e9; y = y ?? -1e9; return (x < y ? -1 : x > y ? 1 : 0) * (FSORT.asc ? 1 : -1); });
+  $("#flCount").textContent = `${rows.length} of ${FDATA.length} machines`;
+  const shown = rows.slice(0, 600);
+  $("#flTbl").innerHTML = `<thead><tr>${cols.map(c => `<th data-k="${c[0]}" class="${c[2] ? "num" : ""} ${FSORT.k === c[0] ? "sorted" + (FSORT.asc ? " asc" : "") : ""}">${c[1]}</th>`).join("")}</tr></thead><tbody>` +
+    shown.map(m => `<tr class="click ${my.has(m.machine_id) ? "me" : ""}" onclick="openMachine(${m.machine_id})"><td><b>m:${m.machine_id}</b> <span class="muted small">h:${m.host_id}</span>${m.verified ? "" : ' <span class="pill gray">unverified</span>'}${m.datacenter ? ' <span class="pill gray">DC</span>' : ""}</td>
+      <td>${statusPill(m)}</td><td class="num">${f$(m.price_gpu)}</td><td class="num">${bar(m.util)}</td><td class="num">${m.rents}</td><td class="num">${pct(m.uptime)}</td><td class="num">${m.num_gpus}</td>
+      <td class="num">${pct(m.reliability, 1)}</td><td>${esc(m.geolocation)}</td><td class="num">${Math.round(m.inet_down || 0)}/${Math.round(m.inet_up || 0)}</td><td class="num">${Math.round(m.cpu_ram_gb || 0)}G</td>
+      <td class="num">${Math.round(m.disk_space_gb || 0)}G</td><td class="num">${m.pcie_bw ?? "—"}</td><td class="num">${m.price_changes}</td><td class="small muted">${m.first_seen ? new Date(m.first_seen).toLocaleDateString() : ""}</td></tr>`).join("") +
+    (rows.length > 600 ? `<tr><td colspan="15" class="muted">… ${rows.length - 600} more. Narrow the filter.</td></tr>` : "") + "</tbody>";
+  $$("#flTbl th").forEach(th => th.onclick = () => { const k = th.dataset.k; FSORT = {k, asc: FSORT.k === k ? !FSORT.asc : ["price_gpu", "geolocation", "machine_id"].includes(k)}; renderFleet(); });
+}
+["#flQ", "#flVer", "#flAvail", "#flOne"].forEach(s => $(s).oninput = renderFleet);
+
+async function openMachine(id) {
+  const d = await get(`api/v2/machine/${id}?window=${WIN}`); if (d.error) return;
+  const m = d.state, s = d.series;
+  const spec = [["GPU", `${m.num_gpus}× ${m.gpu_name} · ${m.gpu_ram_gb} GB`], ["Price / GPU", `${f$(m.price_gpu)} (host gets ${f$(m.price_gpu * take())})`], ["Min bid / GPU", f$(m.min_bid_gpu)],
+    ["Storage", `${f$(m.storage_cost, 3)}/GB/mo`], ["Bandwidth $/TB ↑/↓", `${f$(m.inet_up_cost * 1024, 2)} / ${f$(m.inet_down_cost * 1024, 2)}`], ["Reliability", pct(m.reliability, 2)],
+    ["CPU", m.cpu_name], ["Threads", m.cpu_cores], ["RAM", m.cpu_ram_gb + " GB"], ["Motherboard", m.mobo_name], ["PCIe", `${m.pci_gen}.0 ×${m.gpu_lanes} · ${m.pcie_bw} GB/s`],
+    ["Disk", `${m.disk_name} · ${Math.round(m.disk_space_gb)} GB · ${Math.round(m.disk_bw)} MB/s`], ["Network ↓/↑", `${Math.round(m.inet_down)} / ${Math.round(m.inet_up)} Mbps`],
+    ["Ports", m.ports], ["Static IP", m.static_ip ? "yes" : "no"], ["DLPerf", m.dlperf?.toFixed(1)], ["CUDA / driver", `${m.cuda_max} / ${m.driver_version}`],
+    ["Location", m.geolocation], ["Host", `${m.datacenter ? "datacenter" : "community"} · host ${m.host_id}`], ["Verified", m.verified ? "yes" : "no"],
+    ["Offer ends", m.end_date ? new Date(m.end_date * 1000).toLocaleDateString() : "—"], ["First seen", new Date(m.first_seen).toLocaleString()]];
+  $("#dbody").innerHTML = `<h3 style="margin:0 0 4px">m:${m.machine_id} · ${esc(m.geolocation)}</h3><div>${statusPill(m)} <span class="muted">window ${WIN} · ${s.length} points</span></div>
+    <div class="panel" style="margin-top:12px"><h2>Price (line) & GPUs rented (fill)</h2><div class="chartbox"><canvas id="cM"></canvas></div></div>
+    <div class="specs">${spec.map(([k, v]) => `<div><b>${k}</b><span title="${esc(v)}">${esc(v ?? "—")}</span></div>`).join("")}</div>
+    <div class="panel"><h2>Events</h2><div class="tablewrap" style="max-height:300px"><table><tbody>${d.events.map(e => `<tr><td class="small muted">${new Date(e.ts).toLocaleString()}</td><td>${e.kind}</td><td>${e.kind === "price" ? f$(e.old) + " → " + f$(e.new) : (e.old ?? "") + " → " + (e.new ?? "")}</td><td class="num">${f$(e.price_gpu)}</td></tr>`).join("") || '<tr><td class="muted">no changes in window</td></tr>'}</tbody></table></div></div>`;
+  $("#drawer").classList.add("open");
+  mkChart("cM", {type: "line", data: {datasets: [
+    {label: "$/GPU", data: pts(s, "price_gpu"), borderColor: C.blue, stepped: true, pointRadius: undefined, yAxisID: "y"},
+    {label: "GPUs rented", data: s.map(p => ({x: +new Date(p.ts), y: p.listed === 0 ? 0 : p.rented})), backgroundColor: C.green + "44", borderColor: C.green, fill: true, stepped: true, pointRadius: undefined, yAxisID: "y2"}]},
+    options: timeOpts({scales: {x: {type: "time"}, y: {ticks: {callback: v => "$" + v.toFixed(2)}}, y2: {position: "right", min: 0, max: m.num_gpus, ticks: {stepSize: 1}}}})});
+}
+function closeDrawer() { $("#drawer").classList.remove("open"); }
+document.addEventListener("keydown", e => e.key === "Escape" && closeDrawer());
+
+// ------------------------------------------------------------------ alerts
+function alertList(a) { return a.map(x => `<div class="alert"><div class="lv ${x.level}"></div><div><b>${esc(x.title)}</b> <span class="muted small">${new Date(x.ts).toLocaleString()}</span><div class="small">${esc(x.body)}</div></div></div>`).join(""); }
+function badge(a) { const n = a.filter(x => !x.seen && x.level !== "info").length; const b = $("#alertBadge"); b.style.display = n ? "" : "none"; b.textContent = n; }
+async function loadAlerts() { const a = await get("api/v2/alerts"); $("#aList").innerHTML = alertList(a) || '<div class="muted">No alerts yet.</div>';
+  await fetch("api/alerts/seen", {method: "POST", body: "{}"}); badge([]); $("#aNote").textContent = SET.webhook_url ? "Push notifications on" : "Add a webhook in Settings for phone notifications"; }
+async function testWebhook() { const r = await fetch("api/alerts/test", {method: "POST", body: "{}"}); $("#aNote").textContent = r.ok ? "Sent ✓" : "Failed: " + (await r.json()).error; }
+
+// ------------------------------------------------------------------ settings
+const FIELDS = [
+  ["my_machine_ids", "My machine ID(s)", "text", "Vast machine id (cloud.vast.ai → Host → Machines). Comma-separate if you have several. Auto-filled if you add an API key."],
+  ["vast_api_key", "Vast API key (optional)", "password", "Unlocks real earnings, balance, and Vast's official market history. Saved to data/vast_api_key on your server and never shown again. Create a restricted key with read-only permissions if you can."],
+  ["electricity_kwh", "Electricity $/kWh", "number", "Your all-in rate including delivery. Massachusetts is often around $0.28–0.35."],
+  ["watts_rented", "Watts while rented", "number", "Whole-system draw under load (a 4090 box is typically 400–550 W)."],
+  ["watts_idle", "Watts while idle", "number", "Whole-system idle draw."],
+  ["hardware_cost", "Hardware cost $", "number", "What you spent on the machine. Used for payback/ROI."],
+  ["hardware_start", "Started hosting (YYYY-MM-DD)", "text", ""],
+  ["monthly_fixed", "Fixed costs $/month", "number", "Internet upgrade, insurance, etc."],
+  ["host_take", "Host share of renter price", "number", "Vast shows renters your price × 1.333, so you keep 0.75 of the displayed price. Only change this if Vast changes its fee."],
+  ["idle_alert_hours", "Alert when idle for (hours)", "number", ""],
+  ["market_move_pct", "Alert on 24h median price move (%)", "number", ""],
+  ["util_move_pts", "Alert on 24h utilisation move (pts)", "number", ""],
+  ["webhook_url", "Notification webhook", "text", "Phone push: install the ntfy app, pick a hard-to-guess topic, paste https://ntfy.sh/your-topic. Discord webhook URLs also work."],
+  ["focus_gpu", "Focus GPU model", "text", "The model analysed in depth (default RTX 4090)."],
+  ["street_prices", "Street prices (JSON)", "textarea", 'For the All-GPUs payback column, e.g. {"RTX 4090": 1800, "RTX 5090": 2600, "RTX 3090": 750}'],
+];
+async function loadSettings() {
+  SET = await get("api/settings");
+  $("#sForm").innerHTML = FIELDS.map(([k, l, t, h]) => `<label for="s_${k}">${l}</label>` +
+    (t === "textarea" ? `<textarea id="s_${k}" rows="3">${esc(JSON.stringify(SET[k] || {}))}</textarea>` :
+      `<input id="s_${k}" type="${t}" step="any" autocomplete="off" value="${k === "vast_api_key" ? "" : esc(SET[k] ?? "")}" placeholder="${k === "vast_api_key" ? (SET.api_key_set ? "key saved (" + SET.api_key_source + "). Paste to replace" : "not set") : ""}">`) +
+    (h ? `<div class="help">${h}</div>` : "")).join("") +
+    (SET.api_key_source === "file" ? `<label></label><label class="ck"><input type="checkbox" id="s_clear"> remove saved API key</label>` : "");
+  const h = await get("api/v2/health");
+  const hs = h.host, lr = h.market_runs[0] || {};
+  $("#sHealth").innerHTML = `<div class="kv">
+    <div><b>Market feed</b><span>${!lr.ts ? '<span class="warn">waiting for first run</span>' : lr.ok ? '<span class="good">OK</span>' : '<span class="bad">error</span>'}</span><div class="small muted">${esc(h.source)}<br>${lr.ts ? `last ${ago(lr.ts)} ago · ${lr.ok ? num(lr.machines) + " machines · " + (lr.events ?? 0) + " changes" : '<span class="bad">' + esc(lr.note || "") + "</span> · retrying every minute"}` : "first run starts within a minute of startup"}</div></div>
+    <div><b>Noise filter</b><span>${num(h.market.rejected ?? 0)}</span><div class="small muted">phantom changes rejected · ${num(h.market.versions ?? 0)} mirror versions seen · ${h.market.pending ?? 0} changes awaiting confirmation${h.market.poll_error ? '<br><span class="bad">poll: ' + esc(h.market.poll_error) + "</span>" : ""}</div></div>
+    <div><b>Vast API key</b><span>${h.api_key ? (hs.ok ? '<span class="good">working</span>' : hs.ok === false ? '<span class="bad">error</span>' : "set") : '<span class="muted">not set</span>'}</span><div class="small muted">${esc(hs.error || "")} ${hs.user ? "user " + esc(hs.user.username || hs.user.id) : ""}</div></div>
+    <div><b>Database</b><span>${h.db_mb} MB</span><div class="small muted">next market run in ${h.next_market ? ago(h.next_market) : "—"}</div></div></div>
+    <div class="note">Whole-market data comes from 500.farm's public mirror of the Vast marketplace, which refreshes every minute. The mirror alternates between upstream views, so about two-thirds of raw changes are phantoms that revert a minute later. Every change must show up in 2 consecutive versions (~1 min apart) before it's counted.
+    The older exact tracker (the 50 cheapest machines, queried directly from Vast) still runs: <a href="exact">open it</a>.</div>`;
+}
+async function saveSettings() {
+  const body = {};
+  FIELDS.forEach(([k]) => { const el = $("#s_" + k); if (!el) return; if (k === "vast_api_key") { if (el.value.trim()) body[k] = el.value.trim(); return; } body[k] = el.value; });
+  if ($("#s_clear")?.checked) body.clear_api_key = true;
+  try { if (body.street_prices) JSON.parse(body.street_prices); } catch (e) { $("#sMsg").innerHTML = '<span class="bad">Street prices must be valid JSON</span>'; return; }
+  const r = await fetch("api/settings", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  if (r.ok) { SET = await r.json(); await loadSettings(); $("#sMsg").innerHTML = '<span class="good">Saved ✓</span> Your machine shows up after the next market run (≤ 5 min).'; }
+  else $("#sMsg").innerHTML = '<span class="bad">' + esc((await r.json()).error) + "</span>";
+}
+
+(async () => { try { SET = await get("api/settings"); } catch (e) {} load(); setInterval(() => { if (!$("#drawer").classList.contains("open") && TAB !== "settings") load(); }, 60000); })();
+</script>
+</body>
+</html>

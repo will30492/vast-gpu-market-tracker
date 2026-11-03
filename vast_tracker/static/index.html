@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vast.ai RTX 4090 Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--line:#2a3340;--text:#e6edf3;--muted:#8b98a8;
+        --accent:#4f8cff;--green:#3fb950;--red:#f85149;--amber:#d29922;--gray:#6e7681}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:16px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;font-weight:600}
+  header .sub{color:var(--muted);font-size:12px}
+  .spacer{flex:1}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{background:transparent;color:var(--muted);border:0;padding:6px 12px;cursor:pointer;font:inherit}
+  .seg button.on{background:var(--accent);color:#fff}
+  main{padding:20px 24px;max-width:1700px;margin:0 auto}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .card .k{color:var(--muted);font-size:12px}
+  .card .v{font-size:22px;font-weight:600;margin-top:2px}
+  .card .s{color:var(--muted);font-size:11px;margin-top:2px}
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  @media(max-width:1000px){.charts{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .panel h2{font-size:13px;margin:0 0 10px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .chartbox{position:relative;height:220px}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  input[type=search]{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:7px 10px;width:280px;font:inherit}
+  .tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;white-space:nowrap}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+  th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:600;font-size:12px;cursor:pointer;user-select:none}
+  th.sorted::after{content:" ▾"} th.sorted.asc::after{content:" ▴"}
+  tbody tr{cursor:pointer} tbody tr:hover{background:#1a2230}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
+  .pill.ok{background:#1b3a24;color:var(--green)} .pill.rented{background:#3d1f22;color:var(--red)}
+  .pill.off{background:#2a2f37;color:var(--gray)} .pill.part{background:#3a2f12;color:var(--amber)}
+  .bar{position:relative;width:110px;height:16px;background:#232b36;border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle}
+  .bar i{position:absolute;left:0;top:0;bottom:0}
+  .bar span{position:absolute;inset:0;text-align:center;font-size:11px;line-height:16px;font-weight:600}
+  svg.spark{display:block}
+  #drawer{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--panel);border-left:1px solid var(--line);
+          transform:translateX(100%);transition:transform .2s;overflow:auto;z-index:10;padding:20px;box-shadow:-10px 0 30px #0008}
+  #drawer.open{transform:none}
+  #drawer h3{margin:0 0 4px;font-size:18px}
+  #drawer .close{position:absolute;top:14px;right:16px;background:none;border:0;color:var(--muted);font-size:24px;cursor:pointer}
+  .specs{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 18px;margin:14px 0}
+  .specs div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0;gap:10px}
+  .specs b{font-weight:500;color:var(--muted)} .specs span{text-align:right;overflow:hidden;text-overflow:ellipsis}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .note{color:var(--muted);font-size:12px;margin-top:14px}
+  .err{color:var(--red)}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Vast.ai RTX 4090 Tracker</h1>
+    <div class="sub" id="subtitle">loading…</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="seg" id="winSeg">
+    <button data-w="24h">24h</button><button data-w="7d" class="on">7d</button><button data-w="30d">30d</button><button data-w="all">All</button>
+  </div>
+  <div class="seg" id="scopeSeg">
+    <button data-s="tracked" class="on">Tracked now</button><button data-s="all">All ever tracked</button>
+  </div>
+</header>
+<main>
+  <div class="cards" id="cards"></div>
+  <div class="charts">
+    <div class="panel"><h2>Fleet utilization (tracked machines)</h2><div class="chartbox"><canvas id="fleetUtil"></canvas></div></div>
+    <div class="panel"><h2>Average listed price &amp; daily price cap</h2><div class="chartbox"><canvas id="fleetPrice"></canvas></div></div>
+  </div>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Filter: location, CPU, machine id…">
+    <span class="muted small" id="count"></span>
+  </div>
+  <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <p class="note">
+    <b>Utilization</b> = average share of the machine's GPUs that were <i>not</i> rentable across snapshots in the window
+    (a 1-GPU machine marked UNAVAILABLE counts as 100%). Snapshots where the machine was missing from Vast entirely
+    (offline/delisted) are excluded from utilization and counted against <b>Uptime</b> instead.
+    <b>Price</b> = cheapest on-demand offer $/hr incl. 16&nbsp;GB disk, the number shown on cloud.vast.ai.
+  </p>
+</main>
+
+<aside id="drawer">
+  <button class="close" onclick="closeDrawer()">×</button>
+  <div id="dbody"></div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+let WIN = "7d", SCOPE = "tracked", DATA = [], SORT = {key: "rank", asc: true}, charts = {};
+Chart.defaults.color = "#8b98a8"; Chart.defaults.borderColor = "#2a3340"; Chart.defaults.font.size = 11;
+
+const fmt$ = v => v == null ? "—" : "$" + v.toFixed(3);
+const pct = v => v == null ? "—" : (v * 100).toFixed(0) + "%";
+const ago = ts => { if (!ts) return "never"; const s = (Date.now() - new Date(ts)) / 1000;
+  return s < 90 ? Math.round(s) + "s ago" : s < 5400 ? Math.round(s / 60) + "m ago" : s < 172800 ? Math.round(s / 3600) + "h ago" : Math.round(s / 86400) + "d ago"; };
+const inT = ts => { if (!ts) return "—"; const s = (new Date(ts) - Date.now()) / 1000; return s < 60 ? "<1m" : s < 5400 ? Math.round(s / 60) + "m" : Math.round(s / 3600) + "h"; };
+const utilColor = u => u == null ? "#6e7681" : `hsl(${Math.round(120 - 120 * u)},60%,42%)`;
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function status(l) {
+  if (!l) return '<span class="pill off">no data</span>';
+  if (!l.listed) return '<span class="pill off">Offline</span>';
+  if (!l.available) return '<span class="pill rented">Unavailable</span>';
+  if (l.gpus_available < l.gpus_total) return `<span class="pill part">${l.gpus_available}/${l.gpus_total} free</span>`;
+  return '<span class="pill ok">Available</span>';
+}
+function bar(u) {
+  if (u == null) return '<span class="muted">—</span>';
+  return `<span class="bar"><i style="width:${(u*100).toFixed(1)}%;background:${utilColor(u)}"></i><span>${pct(u)}</span></span>`;
+}
+function spark(pts) {
+  if (!pts || pts.length < 2) return '<span class="muted small">—</span>';
+  const w = 120, h = 26, ys = pts.map(p => p[1]).filter(v => v != null);
+  if (!ys.length) return "";
+  let mn = Math.min(...ys), mx = Math.max(...ys); if (mx - mn < 1e-6) { mn -= .01; mx += .01; }
+  const x = i => (i / (pts.length - 1)) * (w - 2) + 1, y = v => h - 2 - ((v - mn) / (mx - mn)) * (h - 4);
+  let d = "", dots = "";
+  pts.forEach((p, i) => { if (p[1] == null) return; d += (d ? "L" : "M") + x(i).toFixed(1) + "," + y(p[1]).toFixed(1); });
+  return `<svg class="spark" width="${w}" height="${h}"><path d="${d}" fill="none" stroke="#4f8cff" stroke-width="1.5"/></svg>`;
+}
+
+const COLS = [
+  {k: "rank", t: "#", v: m => m.rank ?? 999, r: m => m.rank ?? '<span class="muted">–</span>', num: 1},
+  {k: "machine_id", t: "Machine", v: m => m.machine_id, r: m => `<b>m:${m.machine_id}</b><div class="muted small">${m.datacenter ? "datacenter" : "host"}:${m.host_id ?? "?"}</div>`},
+  {k: "geolocation", t: "Location", v: m => m.geolocation || "", r: m => esc(m.geolocation)},
+  {k: "status", t: "Now", v: m => m.latest ? (m.latest.listed ? (m.latest.available ? 2 : 1) : 0) : -1, r: m => status(m.latest)},
+  {k: "price_now", t: "Price now", v: m => m.latest?.price_hr ?? 99, r: m => fmt$(m.latest?.price_hr), num: 1},
+  {k: "price_avg", t: "Avg price", v: m => m.price_avg ?? 99, r: m => fmt$(m.price_avg), num: 1},
+  {k: "spark", t: "Price trend", v: m => 0, r: m => spark(m.spark)},
+  {k: "utilization", t: "Utilization", v: m => m.utilization ?? -1, r: m => bar(m.utilization)},
+  {k: "uptime", t: "Uptime", v: m => m.uptime ?? -1, r: m => pct(m.uptime), num: 1},
+  {k: "gpus_total", t: "GPUs", v: m => m.gpus_total ?? 0, r: m => `${m.gpus_total ?? "?"}× <span class="muted small">${m.gpu_ram_gb ?? "?"}GB</span>`},
+  {k: "cpu_name", t: "CPU", v: m => m.cpu_name || "", r: m => `<span title="${esc(m.cpu_name)}">${esc((m.cpu_name||"").replace(/(\d+)-Core Processor/,"$1c").slice(0, 30))}</span>`},
+  {k: "cpu_ram_gb", t: "RAM", v: m => m.cpu_ram_gb ?? 0, r: m => (m.cpu_ram_gb ?? "?") + " GB", num: 1},
+  {k: "pcie_bw", t: "PCIe", v: m => m.pcie_bw ?? 0, r: m => `${m.pci_gen ?? "?"}.0 ×${m.gpu_lanes ?? "?"} <span class="muted small">${m.pcie_bw ?? "?"}GB/s</span>`},
+  {k: "disk_space_gb", t: "Disk", v: m => m.disk_space_gb ?? 0, r: m => `${Math.round(m.disk_space_gb ?? 0)} GB <span class="muted small">${m.disk_bw ? Math.round(m.disk_bw) + "MB/s" : ""}</span>`},
+  {k: "inet_down", t: "Net ↓/↑", v: m => m.inet_down ?? 0, r: m => `${Math.round(m.inet_down ?? 0)}/${Math.round(m.inet_up ?? 0)} <span class="muted small">Mbps</span>`},
+  {k: "reliability", t: "Reliab.", v: m => m.latest?.reliability ?? 0, r: m => m.latest?.reliability ? (m.latest.reliability * 100).toFixed(2) + "%" : "—", num: 1},
+  {k: "samples", t: "Samples", v: m => m.samples, r: m => m.samples, num: 1},
+];
+
+function renderTable() {
+  const q = $("#q").value.toLowerCase().trim();
+  const col = COLS.find(c => c.k === SORT.key) || COLS[0];
+  let rows = DATA.filter(m => !q || [m.machine_id, m.host_id, m.geolocation, m.cpu_name, m.mobo_name, m.disk_name].join(" ").toLowerCase().includes(q));
+  rows.sort((a, b) => { const x = col.v(a), y = col.v(b); return (x < y ? -1 : x > y ? 1 : 0) * (SORT.asc ? 1 : -1); });
+  $("#tbl thead").innerHTML = "<tr>" + COLS.map(c => `<th data-k="${c.k}" class="${c.k === SORT.key ? "sorted" + (SORT.asc ? " asc" : "") : ""}">${c.t}</th>`).join("") + "</tr>";
+  $("#tbl tbody").innerHTML = rows.map(m => `<tr data-id="${m.machine_id}">` + COLS.map(c => `<td class="${c.num ? "num" : ""}">${c.r(m)}</td>`).join("") + "</tr>").join("")
+    || `<tr><td colspan="${COLS.length}" class="muted">No machines yet — waiting for the first collection run.</td></tr>`;
+  $("#count").textContent = `${rows.length} machines`;
+  document.querySelectorAll("#tbl th").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; SORT = {key: k, asc: SORT.key === k ? !SORT.asc : ["rank","price_now","price_avg","geolocation","machine_id","cpu_name"].includes(k)}; renderTable(); });
+  document.querySelectorAll("#tbl tbody tr[data-id]").forEach(tr => tr.onclick = () => openDrawer(+tr.dataset.id));
+}
+
+function card(k, v, s) { return `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s || ""}</div></div>`; }
+
+function lineChart(id, datasets, opts = {}) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), {
+    type: "line", data: {datasets},
+    options: Object.assign({responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      interaction: {mode: "nearest", axis: "x", intersect: false},
+      plugins: {legend: {display: datasets.length > 1, labels: {boxWidth: 10}}},
+      scales: {x: {type: "time", time: {tooltipFormat: "MMM d, HH:mm"}}}}, opts)
+  });
+}
+
+async function loadSummary() {
+  const s = await (await fetch("api/summary")).json();
+  const lr = s.last_run, cal = s.calibration, c = s.counts;
+  const latest = DATA.filter(m => m.is_tracked && m.latest);
+  const availNow = latest.filter(m => m.latest.listed && m.latest.available).length;
+  const listed = latest.filter(m => m.latest.listed).length;
+  const utils = DATA.filter(m => m.is_tracked && m.utilization != null).map(m => m.utilization);
+  const avgU = utils.length ? utils.reduce((a, b) => a + b, 0) / utils.length : null;
+  $("#cards").innerHTML =
+    card("Tracked machines", `${c.tracked}/${s.target}`, `${c.machines} ever tracked`) +
+    card("Price cap (today)", cal ? fmt$(cal.price_cap) + "/hr" : "—", cal ? `re-picked ${ago(cal.ts)} from ${cal.candidates} candidates` : "") +
+    card("Available now", `${availNow}/${listed}`, `${listed - availNow} unavailable · ${latest.length - listed} offline`) +
+    card(`Avg utilization (${WIN})`, pct(avgU), "mean of tracked machines") +
+    card("Last run", lr ? (lr.ok ? ago(lr.ts) : '<span class="err">failed</span>') : "—", lr ? `${lr.found ?? 0}/${lr.tracked ?? 0} found · next in ${inT(s.next_run)}` : "") +
+    card("Snapshots stored", c.snapshots.toLocaleString(), `${c.runs_ok} runs · ${c.runs_failed} failed`);
+  $("#subtitle").innerHTML = `RTX 4090 · verified · ≥90% reliability · ≥7-day duration · every ${s.interval_s / 60} min · ` +
+    `daily re-pick of the ${s.target} cheapest at ${s.next_calibration ? new Date(s.next_calibration).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "midnight"}` +
+    (s.api_key ? " · API key ✓" : "") + (s.recent_errors.length && !lr?.ok ? ` · <span class="err">${esc(s.recent_errors[0].error)}</span>` : "");
+  const lo = WIN === "all" ? 0 : Date.now() - {"24h": 864e5, "7d": 6048e5, "30d": 2592e6}[WIN];
+  const f = s.fleet.filter(p => new Date(p.ts) >= lo);
+  lineChart("fleetUtil", [
+    {label: "Avg utilization %", data: f.map(p => ({x: new Date(p.ts), y: p.util == null ? null : p.util * 100})), borderColor: "#f0883e", backgroundColor: "#f0883e33", fill: true, pointRadius: 0, tension: .2},
+  ], {scales: {x: {type: "time"}, y: {min: 0, max: 100, ticks: {callback: v => v + "%"}}}});
+  const capPts = s.cap_history.map(p => ({x: new Date(p.ts), y: p.price_cap}));
+  if (capPts.length) capPts.push({x: new Date(), y: capPts[capPts.length - 1].y});
+  lineChart("fleetPrice", [
+    {label: "Avg price $/hr", data: f.map(p => ({x: new Date(p.ts), y: p.price})), borderColor: "#4f8cff", pointRadius: 0, tension: .2},
+    {label: "Price cap", data: capPts.filter(p => p.x >= lo), borderColor: "#d29922", borderDash: [5, 4], stepped: true, pointRadius: 2},
+  ], {scales: {x: {type: "time"}, y: {ticks: {callback: v => "$" + v.toFixed(3)}}}});
+}
+
+async function load() {
+  DATA = await (await fetch(`api/machines?window=${WIN}&scope=${SCOPE}`)).json();
+  renderTable();
+  await loadSummary();
+}
+
+async function openDrawer(id) {
+  const d = await (await fetch(`api/machine/${id}?window=${WIN}`)).json();
+  const m = d.machine, s = d.series, row = DATA.find(x => x.machine_id === id) || {};
+  const spec = [
+    ["GPU", `${m.gpus_total ?? "?"}× ${m.gpu_name ?? ""}`], ["VRAM", `${m.gpu_ram_gb} GB · ${m.gpu_mem_bw} GB/s`],
+    ["TFLOPS / GPU", m.tflops_per_gpu], ["DLPerf / GPU", m.dlperf_per_gpu],
+    ["CPU", m.cpu_name], ["CPU cores", m.cpu_cores], ["RAM", `${m.cpu_ram_gb} GB`], ["Motherboard", m.mobo_name],
+    ["PCIe", `${m.pci_gen}.0 ×${m.gpu_lanes} · ${m.pcie_bw} GB/s`], ["Disk", `${m.disk_name} · ${Math.round(m.disk_space_gb)} GB · ${Math.round(m.disk_bw)} MB/s`],
+    ["Network ↓/↑", `${Math.round(m.inet_down)} / ${Math.round(m.inet_up)} Mbps`], ["Open ports", m.ports],
+    ["Max CUDA / driver", `${m.cuda_max} / ${m.driver_version}`], ["Location", m.geolocation],
+    ["Host", `${m.datacenter ? "datacenter" : "host"}:${m.host_id}`], ["Verification", m.verification],
+    ["Max duration", `${m.max_duration_days} days`], ["Static IP", m.static_ip ? "yes" : "no"],
+    ["First seen", m.first_seen ? new Date(m.first_seen).toLocaleString() : "—"], ["Rank at pick", m.rank ? `#${m.rank} @ ${fmt$(m.price_at_pick)}` : "not currently tracked"],
+  ];
+  $("#dbody").innerHTML = `
+    <h3>m:${m.machine_id} · ${esc(m.geolocation || "")}</h3>
+    <div class="muted">${status(row.latest)} &nbsp; window: ${WIN} · ${s.length} snapshots</div>
+    <div class="stats">
+      ${card("Utilization", pct(row.utilization))}${card("Uptime", pct(row.uptime))}
+      ${card("Price now", fmt$(row.latest?.price_hr))}${card("Min / max", `${fmt$(row.price_min)}<span class="muted small"> / ${fmt$(row.price_max)}</span>`)}
+    </div>
+    <div class="panel"><h2>Price ($/hr) — green = available, red = unavailable, gray = offline</h2><div class="chartbox"><canvas id="mPrice"></canvas></div></div>
+    <div class="panel" style="margin-top:12px"><h2>GPUs in use</h2><div class="chartbox" style="height:160px"><canvas id="mUtil"></canvas></div></div>
+    <div class="specs">${spec.map(([k, v]) => `<div><b>${k}</b><span title="${esc(v)}">${esc(v ?? "—")}</span></div>`).join("")}</div>`;
+  const ptColor = p => !p.listed ? "#6e7681" : p.available ? "#3fb950" : "#f85149";
+  lineChart("mPrice", [{label: "Price", data: s.map(p => ({x: new Date(p.ts), y: p.price_hr})), stepped: true, borderColor: "#4f8cff",
+    pointRadius: s.length > 300 ? 1 : 2.5, pointBackgroundColor: s.map(ptColor), pointBorderColor: s.map(ptColor), spanGaps: true}],
+    {scales: {x: {type: "time"}, y: {ticks: {callback: v => "$" + v.toFixed(3)}}}});
+  if (charts.mUtil) charts.mUtil.destroy();
+  charts.mUtil = new Chart(document.getElementById("mUtil"), {type: "bar",
+    data: {datasets: [{label: "In use", data: s.map(p => ({x: new Date(p.ts), y: p.listed ? (p.gpus_total - p.gpus_available) : 0})),
+      backgroundColor: s.map(p => p.listed ? utilColor(p.utilization) : "#6e7681"), barPercentage: 1, categoryPercentage: 1}]},
+    options: {responsive: true, maintainAspectRatio: false, animation: false, parsing: false, plugins: {legend: {display: false}},
+      scales: {x: {type: "time", offset: false}, y: {min: 0, max: Math.max(1, ...s.map(p => p.gpus_total || 0)), ticks: {stepSize: 1}}}}});
+  $("#drawer").classList.add("open");
+}
+function closeDrawer() { $("#drawer").classList.remove("open"); }
+document.addEventListener("keydown", e => e.key === "Escape" && closeDrawer());
+
+document.querySelectorAll("#winSeg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#winSeg button").forEach(x => x.classList.toggle("on", x === b)); WIN = b.dataset.w; load(); });
+document.querySelectorAll("#scopeSeg button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#scopeSeg button").forEach(x => x.classList.toggle("on", x === b)); SCOPE = b.dataset.s; load(); });
+$("#q").oninput = renderTable;
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

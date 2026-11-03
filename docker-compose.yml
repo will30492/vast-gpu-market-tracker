@@ -1,0 +1,15 @@
+services:
+  vast-tracker:
+    build: .
+    container_name: vast-tracker
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    volumes:
+      - ./data:/app/data          # SQLite DB (vast.db) lives here
+    environment:
+      - VT_TARGET_MACHINES=50
+      - VT_INTERVAL_S=900
+      - VT_TZ=America/New_York
+      - VT_CALIBRATE_HOUR=0
+      # - VAST_API_KEY=           # optional
