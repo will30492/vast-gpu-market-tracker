@@ -2,7 +2,7 @@
 
 I want to rent out my home server's spare GPU time on [Vast.ai](https://vast.ai), but I had no idea what to charge. Vast shows you current listings, not how fast GPUs actually rent at a given price. So I built a tracker that watches the whole marketplace and works it out from the data.
 
-It's been running nonstop on my home server since late October 2026. So far it has done about 2,300 full market scans and logged over a million rental, price and supply events across roughly 11,000 machines.
+It's been running nonstop on my home server since late October 2026. As of early December it has done over 11,000 full market scans and logged about 6.7 million rental, price and supply events across roughly 13,700 machines.
 
 ## What it does
 
